@@ -1,208 +1,137 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "../ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import * as Popover from "@radix-ui/react-popover";
 import { googleLogout } from "@react-oauth/google";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { useGoogleLogin } from "@react-oauth/google";
-import axios from "axios";
+import { LogoMark } from "./Logo";
+import SignInDialog from "./SignInDialog";
 import { useUser } from "@/context/UserContext";
-import { Link } from "react-router-dom";
-import { gsap } from "gsap";
-import { useGSAP } from "@gsap/react";
-import { CalendarPlus } from "lucide-react";
+import { lockScroll, scrollToId } from "@/lib/smooth";
+import { btn, cx, glass, link, popSurface, t } from "@/lib/ui";
 
-const Header = () => {
+const LINKS = [
+  { id: "destinations", label: "Destinations" },
+  { id: "how", label: "How it works" },
+  { id: "sample", label: "A sample plan" },
+];
+
+const brand = "mr-auto inline-flex items-center gap-2 text-lg font-semibold tracking-[-0.01em]";
+const bigLink = "block py-1 text-left text-4xl/10 font-semibold tracking-[-0.02em]";
+
+export default function Header() {
   const { user, setUser } = useUser();
-  const [bgColor, setBgColor] = useState("transparent");
-  const [textColor, setTextColor] = useState("text-black");
-  const headerRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [signIn, setSignIn] = useState(false);
+  const loc = useLocation();
+  const navigate = useNavigate();
 
-  const login = useGoogleLogin({
-    onSuccess: (codeResp) => getUserProfile(codeResp),
-    onError: (error) => console.log(error),
-  });
-
-  function getUserProfile(tokenInfo) {
-    axios
-      .get(
-        `https://www.googleapis.com/oauth2/v1/userinfo?access_token=${tokenInfo.access_token}`,
-        {
-          headers: {
-            Authorization: `Bearer ${tokenInfo.access_token}`,
-            Accept: "Application/json",
-          },
-        }
-      )
-      .then((resp) => {
-        localStorage.setItem("user", JSON.stringify(resp.data));
-        setUser(resp.data);
-      });
-  }
-
+  useEffect(() => setOpen(false), [loc.pathname]);
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setBgColor("transparent");
-          setTextColor("white");
-        } else {
-          setBgColor("#b7d3fabc");
-          setTextColor("black");
-        }
-      },
-      {
-        root: null,
-        threshold: 0,
-      }
-    );
-
-    const marker = document.getElementById("marker");
-    if (marker) {
-      observer.observe(marker);
-    }
-
+    lockScroll(open);
+    document.body.style.overflow = open ? "hidden" : "";
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
     return () => {
-      if (marker) {
-        observer.unobserve(marker);
-      }
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [open]);
 
-  const navRef = useRef();
+  const go = (id) => (e) => {
+    e.preventDefault();
+    setOpen(false);
+    if (loc.pathname === "/") scrollToId(id);
+    else navigate("/", { state: { scroll: id } });
+  };
 
-  useGSAP(
-    () => {
-      gsap.from(".stagger-class", {
-        opacity: 0,
-        y: -100,
-        duration: 0.7,
-        ease: "power2.inOut",
-        stagger: {
-          each: 0.3,
-        },
-      });
-    },
-    { scope: navRef }
-  );
+  // Same behaviour as the original site.
+  const logout = () => {
+    googleLogout();
+    localStorage.clear();
+    setUser(null);
+    window.location.href = "/";
+  };
+
+  const delay = (i) => (open ? { transitionDelay: `${i * 60 + 80}ms` } : undefined);
+  const item = cx("transition-[opacity,transform] duration-500 ease-pf", open ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0");
 
   return (
-    <div ref={headerRef}>
-      <div
-        id="marker"
-        style={{ position: "absolute", top: "0", width: "100%", height: "1px" }}
-      ></div>
-
-      <nav
-        ref={navRef}
-        className={`header px-2 py-2 md:pt-1 top-0 fixed w-full md:px-5 lg:px-20 flex justify-between items-center z-20 transition-all  ${
-          bgColor !== "transparent"
-            ? "shadow-md backdrop-blur-xl rounded-b-[20%]  sm:rounded-b-[30%]"
-            : "bg-gradient-to-b pb-5 from-[#00000090] "
-        }`}
-        style={{
-          backgroundColor: bgColor,
-        }}
-      >
-        <Link className={textColor}>
-          <img
-            className="stagger-class w-[80%] sm:w-[80%] md:w-[100%] cursor-pointer "
-            src="/logo.svg"
-            alt=""
-          />
+    <header className="pointer-events-none fixed inset-x-0 top-[max(16px,env(safe-area-inset-top))] z-[100] flex justify-center px-4">
+      <nav className={cx("pointer-events-auto relative z-[2] flex w-[min(920px,100%)] items-center gap-6 rounded-2xl py-2 pr-2 pl-4", glass)} aria-label="Main">
+        <Link to="/" className={brand} aria-label="Pathfinder, home">
+          <LogoMark />
+          <span>Pathfinder</span>
         </Link>
-        <div className={`stagger-class `}>
+        <ul className="mr-2 hidden gap-6 text-sm/5 font-medium min-[820px]:flex">
+          {LINKS.map((l) => (
+            <li key={l.id}>
+              <a href={`#${l.id}`} onClick={go(l.id)} className={link}>{l.label}</a>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden items-center gap-4 text-sm/5 font-medium min-[820px]:flex">
           {user ? (
-            <div className="flex gap-2 md:gap-7 items-center">
-              <Link to={"/create-trip"}>
-                <Button
-                  variant="outline"
-                  className={`border border-${textColor} text-${textColor} bg-transparent ${
-                    textColor == "white"
-                      ? "hover:bg-white hover:text-black"
-                      : "hover:bg-black hover:text-white"
-                  }  transition-all duration-300 text-[9px] px-1 sm:px-2 h-8 md:h-12 md:text-lg `}
-                >
-                  <CalendarPlus /> Create New Trip
-                </Button>
-              </Link>
-
-              <Link to="/my-trips">
-                <Button
-                  variant="outline"
-                  className={`bg-blue-300 hover:bg-blue-800 hover:text-white transition-all duration-300 text-[9px] px-2 sm:px-4 h-8 md:h-12 md:text-lg `}
-                >
-                  My Trips{" "}
-                </Button>
-              </Link>
-
-              <Popover>
-                <PopoverTrigger>
-                  <img
-                    src={user.picture}
-                    alt=""
-                    className="w-[40px] h-[40px] md:w-[60px] md:h-[60px] rounded-full border cursor-pointer max-w-16"
-                  />
-                </PopoverTrigger>
-
-                <PopoverContent className="w-auto mt-2 py-2 bg-black text-white cursor-pointer text-[10px] px-4 h-8 md:h-12 md:text-lg">
-                  <h2
-                    onClick={() => {
-                      googleLogout();
-                      localStorage.clear();
-                      setUser(null);
-                      window.location.href = "/";
-                    }}
-                  >
-                    Logout
-                  </h2>
-                </PopoverContent>
-              </Popover>
-            </div>
+            <>
+              <Link to="/my-trips" className={link} aria-current={loc.pathname === "/my-trips" ? "page" : undefined}>My trips</Link>
+              <Popover.Root>
+                <Popover.Trigger className="size-9 overflow-hidden rounded-full bg-s2 transition-transform duration-200 ease-pf hover:scale-105 active:scale-95" aria-label="Account">
+                  <img src={user.picture} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content className={cx("z-[80] grid min-w-[220px] justify-items-start gap-1 rounded-2xl p-4", popSurface)} align="end" sideOffset={10}>
+                    <p className={t.title3}>{user.name}</p>
+                    <p className={cx(t.cap2, t.muted)}>{user.email}</p>
+                    <button type="button" className={btn("sm", "quiet", "mt-3")} onClick={logout}>Logout</button>
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+            </>
           ) : (
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button
-                  className={`hover:bg-transparent hover:text-black border border-black transition-all duration-300 text-[10px] px-4 h-8 md:h-12 md:text-lg ${textColor}`}
-                >
-                  Sign In
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="pt-0">
-                <DialogHeader>
-                  <DialogTitle></DialogTitle>
-                  <DialogDescription>
-                    <img src="/logo.svg" className="w-[45%]" />
-                    <span className="text-black font-bold text-lg mt-3">
-                      Sign in with Google
-                    </span>
-
-                    <Button
-                      onClick={login}
-                      className="w-full mt-5 flex items-center"
-                    >
-                      <img src="/googlelogo.svg" alt="" className="w-[9%]" />{" "}
-                      Sign in with Google
-                    </Button>
-                  </DialogDescription>
-                </DialogHeader>
-              </DialogContent>
-            </Dialog>
+            <button type="button" className={btn("sm", "quiet")} onClick={() => setSignIn(true)}>Sign In</button>
           )}
         </div>
+        <Link to="/create-trip" className={btn("sm", "primary", "hidden min-[820px]:inline-flex")} aria-current={loc.pathname === "/create-trip" ? "page" : undefined}>
+          {user ? "Create New Trip" : "Plan a trip"}
+        </Link>
+        <button type="button" className="group ml-auto grid size-10 place-items-center rounded-xl min-[820px]:hidden" aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((o) => !o)}>
+          <span className="relative block h-3 w-5" aria-hidden="true">
+            <i className="absolute inset-x-0 top-px h-0.5 rounded-sm bg-text transition-transform duration-500 ease-pf group-aria-expanded:translate-y-1 group-aria-expanded:rotate-45" />
+            <i className="absolute inset-x-0 bottom-px h-0.5 rounded-sm bg-text transition-transform duration-500 ease-pf group-aria-expanded:-translate-y-1 group-aria-expanded:-rotate-45" />
+          </span>
+        </button>
       </nav>
-    </div>
-  );
-};
 
-export default Header;
+      <div
+        id="mobile-menu"
+        className={cx(
+          "fixed inset-0 z-[1] flex items-center bg-bg/95 px-6 pt-24 pb-8 backdrop-blur-2xl transition-[opacity,visibility] duration-500 ease-pf min-[820px]:hidden",
+          open ? "pointer-events-auto visible opacity-100" : "pointer-events-none invisible opacity-0 [transition-delay:0s,0.5s]"
+        )}
+        aria-hidden={!open}
+      >
+        <ul className="grid w-full gap-4">
+          {LINKS.map((l, i) => (
+            <li key={l.id} className={item} style={delay(i)}>
+              <a href={`#${l.id}`} onClick={go(l.id)} className={bigLink} tabIndex={open ? 0 : -1}>{l.label}</a>
+            </li>
+          ))}
+          {user && (
+            <li className={item} style={delay(LINKS.length)}>
+              <Link to="/my-trips" className={bigLink} tabIndex={open ? 0 : -1}>My trips</Link>
+            </li>
+          )}
+          <li className={item} style={delay(LINKS.length + 1)}>
+            {user ? (
+              <button type="button" className={bigLink} tabIndex={open ? 0 : -1} onClick={logout}>Logout</button>
+            ) : (
+              <button type="button" className={bigLink} tabIndex={open ? 0 : -1} onClick={() => { setOpen(false); setSignIn(true); }}>Sign In</button>
+            )}
+          </li>
+          <li className={item} style={delay(LINKS.length + 2)}>
+            <Link to="/create-trip" className={btn("lg", "primary", "mt-4 w-full")} tabIndex={open ? 0 : -1}>{user ? "Create New Trip" : "Plan a trip"}</Link>
+          </li>
+        </ul>
+      </div>
+      <SignInDialog open={signIn} onOpenChange={setSignIn} />
+    </header>
+  );
+}

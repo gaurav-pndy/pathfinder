@@ -1,98 +1,82 @@
-import { GetPlaceDetails, GetPhotoRefUrl } from "@/service/GlobalAPI";
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import React, { useEffect, useRef, useState } from "react";
-import { BsChevronDoubleDown } from "react-icons/bs";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion, useScroll, useTransform } from "motion/react";
+import { ArrowLeft, CalendarBlank, Check, Coins, ShareNetwork, UsersThree } from "@phosphor-icons/react";
+import { FOCUS, scene } from "@/lib/scenes";
+import { sceneIdFor } from "@/constants/destinations";
+import { btn, cx, grad, mask, maskIn, wrap } from "@/lib/ui";
+import { HERO_MIN_W, getHeroPhoto } from "@/service/placeInfo";
 
-const InfoSection = ({ trip }) => {
-  if (!trip || !trip.userSelection) {
-    return <div>Loading trip details...</div>;
-  }
+const EASE = [0.22, 1, 0.36, 1];
 
-  const [photoUrl, setPhotoUrl] = useState();
-  const [loading, setLoading] = useState(true);
+export default function InfoSection({ trip }) {
+  const sel = trip.userSelection || {};
+  const label = sel.location?.label || "Your trip";
+  const ref = useRef(null);
+  const [copied, setCopied] = useState(false);
+  const [photo, setPhoto] = useState(null);
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end start"] });
+  const y = useTransform(p, [0, 1], ["0%", "22%"]);
+  const s = useTransform(p, [0, 1], [1.02, 1.18]);
+  const t = useTransform(p, [0, 0.8], [1, 0]);
+  const sid = sceneIdFor(label);
 
+  // Hero only uses a photo that is big and wide enough. Otherwise the generated artwork stays.
   useEffect(() => {
-    trip && GetPhotos();
-  }, [trip]);
+    let live = true;
+    setPhoto(null);
+    getHeroPhoto(label).then((u) => live && setPhoto(u));
+    return () => { live = false; };
+  }, [label]);
 
-  const GetPhotos = async () => {
-    const data = {
-      textQuery: trip?.userSelection?.location?.label,
-    };
-
-    try {
-      const resp = await GetPlaceDetails(data);
-      const photos = resp.data.places[0].photos;
-
-      const bestPhoto = photos.reduce((maxPhoto, currentPhoto) => {
-        const maxPhotoArea = maxPhoto.heightPx * maxPhoto.widthPx;
-        const currentPhotoArea = currentPhoto.heightPx * currentPhoto.widthPx;
-        return currentPhotoArea > maxPhotoArea ? currentPhoto : maxPhoto;
-      }, photos[0]);
-
-      const photoUrl = GetPhotoRefUrl(bestPhoto.name);
-
-      setPhotoUrl(photoUrl);
-      setLoading(false);
-    } catch (error) {
-      console.error("Error fetching photos:", error);
-    }
+  const check = (e) => {
+    const im = e.currentTarget;
+    if (im.naturalWidth < HERO_MIN_W * 0.7) setPhoto(null);
   };
-  const textRef = useRef();
-  useGSAP(
-    () => {
-      gsap.from(".stagger-text", {
-        scale: 0,
-        opacity: 0,
-        duration: 0.8,
-        ease: "power3.out",
-        delay: 1.5,
-        stagger: {
-          each: 0.2,
-        },
-      });
-    },
-    { scope: textRef }
-  );
+
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch { setCopied(false); }
+  };
 
   return (
-    <div>
-      <div
-        className="view-trip-pic fixed-bg h-[75vh] md:h-[110vh] mb-3 flex relative justify-center items-end py-6 md:py-20 "
-        style={{
-          backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.6)), url(${
-            loading ? "/planeloading.gif" : photoUrl || "/travelDemo.jpg"
-          })`,
-          backgroundSize: `${loading ? "auto" : "cover"}`,
-        }}
-      >
-        <div
-          ref={textRef}
-          className=" text-white  z-10 flex flex-col-reverse md:flex-col gap-3 md:gap-5 items-center "
-        >
-          <h2 className=" stagger-text stroked-text font-bold w-[95%] md:w-full text-center text-3xl md:text-5xl">
-            {trip.userSelection.location.label}
-          </h2>
-          <div className="flex gap-4 text-xs sm:text-sm md:text-lg font-semibold">
-            <h2 className="stagger-text py-2 px-3 bg-green-800 rounded-full ">
-              🗓️ {trip.userSelection.noOfDays} Days
-            </h2>
-            <h2 className="stagger-text py-2 px-3 bg-blue-600 rounded-full ">
-              💸 {trip.userSelection.budget}
-            </h2>
-            <h2 className="stagger-text py-2 px-3 bg-orange-700 rounded-full ">
-              🧑 {trip.userSelection.noOfPeople}
-            </h2>
-            {/* </div> */}
-          </div>
-          <p className="text-4xl stagger-text animate-bounce hidden md:block">
-            <BsChevronDoubleDown />{" "}
-          </p>
-        </div>
-      </div>
-    </div>
+    <section
+      className="relative isolate flex h-svh min-h-[560px] items-end overflow-hidden bg-s1 after:absolute after:inset-0 after:-z-10 after:bg-linear-to-t after:from-bg after:via-bg/30 after:to-bg/20 after:content-[]"
+      ref={ref}
+    >
+      <motion.img
+        key={photo || "art"}
+        src={photo || scene(sid)}
+        alt=""
+        onLoad={photo ? check : undefined}
+        onError={() => setPhoto(null)}
+        className="absolute top-[-20%] left-0 -z-20 h-[120%] w-full object-cover will-change-transform"
+        style={{ y, scale: s, objectPosition: photo ? "50% 50%" : `${FOCUS[sid] ?? 50}% 50%` }}
+      />
+      <motion.div className={cx(wrap, "grid gap-6 pt-28 pb-12 md:pb-16")} style={{ opacity: t }}>
+        <h1 className={cx("max-w-[14ch] text-5xl leading-[1.02] font-semibold tracking-[-0.03em] md:text-7xl min-[1100px]:text-8xl", grad)}>
+          <span className={mask}>
+            <motion.span className={maskIn} initial={{ y: "110%" }} animate={{ y: 0 }} transition={{ duration: 1.1, delay: 0.25, ease: EASE }}>
+              {label}
+            </motion.span>
+          </span>
+        </h1>
+        <motion.ul className="flex flex-wrap gap-x-6 gap-y-2 text-base/6 text-text" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9, duration: 0.8 }}>
+          <li className="inline-flex items-center gap-2"><CalendarBlank size={18} aria-hidden="true" className="text-sun" /> {sel.noOfDays} {Number(sel.noOfDays) === 1 ? "Day" : "Days"}</li>
+          <li className="inline-flex items-center gap-2"><Coins size={18} aria-hidden="true" className="text-sun" /> {sel.budget} budget</li>
+          <li className="inline-flex items-center gap-2"><UsersThree size={18} aria-hidden="true" className="text-sun" /> {sel.noOfPeople}</li>
+        </motion.ul>
+        <motion.div className="flex flex-wrap gap-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1, duration: 0.8 }}>
+          <Link to="/my-trips" className={btn("md", "ghost")}><ArrowLeft size={18} aria-hidden="true" /> My trips</Link>
+          <button type="button" className={btn("md", "ghost")} onClick={share}>
+            {copied ? <Check size={18} weight="bold" aria-hidden="true" /> : <ShareNetwork size={18} aria-hidden="true" />}
+            {copied ? "Link copied" : "Copy link"}
+          </button>
+        </motion.div>
+      </motion.div>
+    </section>
   );
-};
-
-export default InfoSection;
+}

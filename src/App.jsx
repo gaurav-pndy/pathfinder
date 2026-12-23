@@ -1,75 +1,31 @@
-import "./App.css";
-import Lenis from "lenis";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import CreateTrip from "./pages/create-trip/CreateTrip";
-
-import MyTrips from "./pages/my-trips/MyTrips";
-import AppLayout from "./layout/AppLayout";
-import ViewTrip from "./pages/view-trip/[tripid]/ViewTrip";
-import HomePage from "./pages/home/HomePage";
 import { useEffect } from "react";
-import { ScrollTrigger } from "gsap/all";
-import gsap from "gsap";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { MotionConfig } from "motion/react";
+import AppLayout from "./layout/AppLayout";
+import HomePage from "./pages/home/HomePage";
+import CreateTrip from "./pages/create-trip/CreateTrip";
+import ViewTrip from "./pages/view-trip/[tripid]/ViewTrip";
+import MyTrips from "./pages/my-trips/MyTrips";
+import NotFound from "./pages/NotFound";
+import { initSmooth } from "./lib/smooth";
 
-gsap.registerPlugin(ScrollTrigger);
-
-function App() {
-  useEffect(() => {
-    // Initialize a new Lenis instance for smooth scrolling
-    const lenis = new Lenis();
-
-    // Synchronize Lenis scrolling with GSAP's ScrollTrigger plugin
-    lenis.on("scroll", ScrollTrigger.update);
-
-    // Add Lenis's requestAnimationFrame (raf) method to GSAP's ticker
-    // This ensures Lenis's smooth scroll animation updates on each GSAP tick
-    gsap.ticker.add((time) => {
-      lenis.raf(time * 1000); // Convert time from seconds to milliseconds
-    });
-
-    // Disable lag smoothing in GSAP to prevent any delay in scroll animations
-    gsap.ticker.lagSmoothing(0);
-  });
-  const router = createBrowserRouter(
-    [
-      {
-        element: <AppLayout />,
-        children: [
-          {
-            path: "/",
-            element: <HomePage />,
-          },
-          {
-            path: "/create-trip",
-            element: <CreateTrip />,
-          },
-          {
-            path: "/view-trip/:tripid",
-            element: <ViewTrip />,
-          },
-          {
-            path: "/my-trips",
-            element: <MyTrips />,
-          },
-        ],
-      },
-    ],
-    {
-      future: {
-        v7_startTransition: true,
-        v7_relativeSplatPath: true,
-        v7_fetcherPersist: true,
-        v7_normalizeFormMethod: true,
-        v7_partialHydration: true,
-        v7_skipActionErrorRevalidation: true,
-      },
-    }
-  );
+export default function App() {
+  useEffect(initSmooth, []);
   return (
-    <div>
-      <RouterProvider router={router} />
-    </div>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <AppLayout>
+          {(Outlet) => (
+            <Routes location={Outlet.location} key={Outlet.key}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/create-trip" element={<CreateTrip />} />
+              <Route path="/view-trip/:tripid" element={<ViewTrip />} />
+              <Route path="/my-trips" element={<MyTrips />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          )}
+        </AppLayout>
+      </BrowserRouter>
+    </MotionConfig>
   );
 }
-
-export default App;

@@ -1,82 +1,32 @@
-import React, { useRef } from "react";
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useState } from "react";
+import { motion } from "motion/react";
+import { ArrowUpRight } from "@phosphor-icons/react";
+import { DESTINATIONS } from "@/constants/destinations";
+import { cx, t } from "@/lib/ui";
+import { scene } from "@/lib/scenes";
 
-gsap.registerPlugin(ScrollTrigger);
-
-const NewsCard = ({ news }) => {
-  const newsCardRef = useRef();
-
-  useGSAP(() => {
-    gsap.from(newsCardRef.current, {
-      opacity: 0,
-      y: 80,
-      duration: 1.5,
-      ease: "power3.out",
-      scrollTrigger: {
-        trigger: newsCardRef.current,
-        start: "top 80%",
-        toggleActions: "play none none none",
-      },
-    });
-  }, []);
-
-  const date = new Date(news.pubDate);
-  const formattedDate = `${date.getFullYear()}-${(date.getMonth() + 1)
-    .toString()
-    .padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")}`;
+export default function NewsCard({ news, index = 0 }) {
+  const [bad, setBad] = useState(false);
+  const fallback = scene(DESTINATIONS[index % DESTINATIONS.length].id);
+  const img = news.image_url?.trim() && !bad ? news.image_url : fallback;
+  const date = news.pubDate ? new Date(news.pubDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const country = news.country?.[0];
 
   return (
-    <div
-      ref={newsCardRef}
-      className="news-card rounded-xl overflow-hidden cursor-pointer shadow-md shadow-slate-500"
+    <motion.li
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-8% 0px" }}
+      transition={{ duration: 0.7, delay: (index % 3) * 0.08, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div
-        className="news-wrapper h-64 sm:h-80 relative"
-        style={{
-          background: `linear-gradient(rgba(0, 10, 23, 0.4), rgba(1, 6, 25, 0.7)), url("${
-            news.image_url?.trim() ? news.image_url : "/newsDefault.jpg"
-          }") center/cover no-repeat`,
-        }}
-      >
-        <div className="news-header p-3 flex justify-between">
-          <span className="text-xs sm:text-sm text-cyan-300 font-semibold">
-            {formattedDate}
-          </span>
-          <span className="text-xs sm:text-sm text-neutral-200">
-            {news.country[0].toUpperCase()}
-          </span>
-        </div>
-        <div className="news-data absolute bottom-0 w-full translate-y-28 transition-all duration-300">
-          <div className="news-content px-3 py-2 relative z-10">
-            <span className="news-author text-xs sm:text-sm flex items-center gap-2 text-zinc-300">
-              <img
-                src={news.source_icon || "newsSource.jpg"}
-                alt="source icon"
-                className="w-6"
-              />
-              {news.source_name}
-            </span>
-
-            <h1 className="news-title text-blue-50 font-semibold text-xl sm:text-2xl overflow-hidden text-ellipsis line-clamp-3 leading-6 sm:leading-normal">
-              {news.title}
-            </h1>
-            <p className="news-text h-20 my-1 mt-2 sm:my-2 text-sm text-gray-300 overflow-hidden text-ellipsis line-clamp-5 sm:line-clamp-4 leading-4 sm:leading-normal">
-              {news.description || "No description available."}
-            </p>
-            <a
-              href={news.link}
-              target="_blank"
-              className="news-read-btn block w-24 mx-auto text-emerald-200 text-center text-sm relative font-bold animate-bounce"
-            >
-              Read More
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
+      <a href={news.link} target="_blank" rel="noreferrer" className="grid gap-4 transition-transform duration-500 ease-pf hover:-translate-y-0.5">
+        <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className="aspect-[16/10] w-full rounded-2xl bg-s1 object-cover" />
+        <span className="grid gap-2">
+          <span className={cx(t.cap2, t.muted)}>{[date, country && country.toUpperCase(), news.source_name].filter(Boolean).join(" · ")}</span>
+          <b className={cx(t.title1, "line-clamp-3")}>{news.title}</b>
+          <span className={cx(t.cap2, "inline-flex items-center gap-1 text-sun")}>Read more <ArrowUpRight size={14} aria-hidden="true" /></span>
+        </span>
+      </a>
+    </motion.li>
   );
-};
-
-export default NewsCard;
+}

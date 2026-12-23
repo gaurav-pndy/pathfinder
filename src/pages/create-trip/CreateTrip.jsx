@@ -1,205 +1,153 @@
-import { Input } from "@/components/ui/input";
-import { BudgetOptions, NoOfTravellers } from "@/constants/options";
-import React, { useState, useEffect } from "react";
-import GooglePlacesAutocomplete from "react-google-places-autocomplete";
-import gsap from "gsap";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight } from "@phosphor-icons/react";
+import { toast } from "sonner";
+import Page from "@/components/custom/Page";
+import WorldMap from "@/components/custom/WorldMap";
+import Stepper from "@/components/custom/Stepper";
+import PlacePicker from "@/components/custom/PlacePicker";
+import OptionIcon from "@/components/custom/OptionIcon";
+import SignInDialog from "@/components/custom/SignInDialog";
+import Loading from "@/components/custom/Loading";
+import { AI_PROMPT, BudgetOptions, MAX_DAYS, NoOfTravellers } from "@/constants/options";
+import { COORDS, DESTINATIONS, posOf } from "@/constants/destinations";
+import { generateTripData } from "@/service/AIModel";
+import { getPlaceInfo } from "@/service/placeInfo";
+import { saveTrip } from "@/service/trips";
+import { btn, cx, t } from "@/lib/ui";
+import { useUser } from "@/context/UserContext";
 
-import GenerateTrip from "./GenerateTrip";
+const lbl = cx(t.title4, "mb-3 block");
+const opt = (on) =>
+  cx(
+    "relative grid cursor-pointer content-start gap-1 rounded-2xl p-4 transition-[transform,background-color,box-shadow] duration-300 ease-pf active:scale-[0.98] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-sun",
+    on ? "bg-sun/10 shadow-[inset_0_0_0_2px_var(--color-sun)]" : "bg-s1 shadow-[inset_0_0_0_1px_var(--color-line)] hover:bg-s2"
+  );
+const optIco = "mb-2 grid size-10 place-items-center rounded-xl bg-s3 text-sun";
 
-function CreateTrip() {
-  const [place, setPlace] = useState();
-  const [formData, setFormData] = useState([]);
+const EASE = [0.22, 1, 0.36, 1];
+const POPULAR = DESTINATIONS.map((d) => ({ label: "", pos: COORDS[d.id] }));
+const fmt = ([lon, lat]) => `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? "E" : "W"}`;
 
-  function handleInputChange(name, value) {
-    setFormData((prevData) => ({
-      ...prevData,
-      [name]: value,
-    }));
-  }
+export default function CreateTrip() {
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const { user } = useUser();
+  const [form, setForm] = useState({
+    location: state?.location || null,
+    noOfDays: state?.noOfDays || "3",
+    budget: state?.budget || "",
+    noOfPeople: state?.noOfPeople || "",
+  });
+  const [openDialog, setOpenDialog] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [pos, setPos] = useState(null);
 
-  // **************GSAP Animations****************
+  const set = (name, value) => setForm((f) => ({ ...f, [name]: value }));
+  const label = form.location?.label || "";
+
+  // Move the map to whatever place is chosen. Built in places are instant, others use Google Places.
   useEffect(() => {
-    gsap.fromTo(
-      ".img-anim",
-      { opacity: 0, scale: 0.3 },
-      { opacity: 1, scale: 1, duration: 1, ease: "power3.out" }
-    );
+    if (!label) return setPos(null);
+    const known = posOf(label);
+    if (known) return setPos(known);
+    let live = true;
+    getPlaceInfo(label, { width: 200, height: 200 }).then((r) => live && setPos(r.pos));
+    return () => { live = false; };
+  }, [label]);
 
-    gsap.fromTo(
-      ".fade-in",
-      { opacity: 0, y: 50 },
-      {
-        opacity: 1,
-        y: 0,
-        stagger: 0.2,
-        duration: 1,
-        ease: "power3.out",
-        delay: 1,
-      }
-    );
-  }, []);
+  const generate = async (u = user) => {
+    if (!u) return setOpenDialog(true);
+    const days = Number(form.noOfDays);
+    if (!form.location || !days || days < 1 || days > MAX_DAYS || !form.budget || !form.noOfPeople) {
+      return toast("Please fill all details");
+    }
+    setLoading(true);
+    try {
+      const prompt = AI_PROMPT.replace("{location}", form.location.label)
+        .replace(/{totalDays}/g, form.noOfDays)
+        .replace("{noOfPeople}", form.noOfPeople)
+        .replace("{budget}", form.budget);
+      const tripData = await generateTripData(prompt);
+      const id = await saveTrip({ formData: form, tripData, email: u.email });
+      navigate("/view-trip/" + id);
+    } catch (e) {
+      console.error(e);
+      toast.error(e?.message || "We couldn't generate that trip. Please try again.");
+      setLoading(false);
+    }
+  };
+
+  const name = label.split(",")[0];
+  const rest = label.split(",").slice(1).join(",").trim();
 
   return (
-    <div className="overflow-hidden create-trip-cont text-blue-950  pt-28 md:pt-36 create-trip-cont ">
-      <h2 className="create-trip-head font-bold px-3 md:px-10 lg:px-28 text-2xl sm:text-4xl fade-in">
-        Tell Us About Your Dream Getaway! 🌍✨
-      </h2>
-      <p className="mt-3 px-4 md:px-10 lg:px-28 text-cyan-700 md:text-xl fade-in">
-        Answer a few quick questions, and our magical trip planner will whip up
-        a personalized itinerary just for you!
-      </p>
-
-      <div className="ct-img1 img-anim">
-        <img src="/planes.png" alt="" />
-      </div>
-      <div className="relative  flex flex-col gap-5 md:gap-10">
-        <div className="relative z-10 px-4 md:px-10 lg:px-36 flex flex-col lg:flex-row fade-in gap-5 md:gap-10">
-          <div className="lg:w-1/2">
-            <h2 className="text-xl md:text-3xl my-3 font-bold">
-              Where do you want to go?
-            </h2>
-            <GooglePlacesAutocomplete
-              apiKey={import.meta.env.VITE_GOOGLE_PLACES_API_KEY}
-              selectProps={{
-                place,
-                onClick: () => setPlacesOpen(true),
-                onChange: (v) => {
-                  setPlace(v);
-                  handleInputChange("location", v);
-                },
-                placeholder: "🌟 Pick your dream destination!",
-                styles: {
-                  control: (base) => ({
-                    ...base,
-
-                    background: "#c1e2ff",
-                    boxShadow: "inset 0 2px 3px #1e3a8a7a",
-                    borderRadius: "1rem",
-                    padding: "1rem 0.4rem",
-                    color: "#1F2937",
-                    fontSize: "1.2rem",
-                    transition: "all 0.3s ease",
-                    zIndex: "100",
-                    cursor: "text",
-                  }),
-                  placeholder: (base) => ({
-                    ...base,
-                    fontSize: window.innerWidth < 768 ? "1rem" : "1.2rem",
-                    color: "#6B7280",
-                  }),
-                  menu: (base) => ({
-                    ...base,
-
-                    overflowY: "auto",
-                    backgroundColor: "skyblue",
-                    borderRadius: "10px",
-                    boxShadow: "0 2px 10px rgba(0, 0, 0, 0.1)",
-                  }),
-                  menuList: (base) => ({
-                    ...base,
-                    padding: "3px 6px",
-                  }),
-                  option: (base, state) => ({
-                    ...base,
-                    padding: "13px",
-                    margin: "3px 0",
-                    borderRadius: "10px",
-                    cursor: "pointer",
-                    backgroundColor: state.isSelected ? "#6f76fc" : "#a7abfc",
-                    color: state.isSelected ? "#ffffff" : "#333",
-                    fontSize: "1.1rem",
-                    "&:hover": {
-                      backgroundColor: "#6f76fc",
-                      color: "#ffffff",
-                    },
-                  }),
-                },
-              }}
-            />
-          </div>
-
-          <div className="lg:w-1/2">
-            <h2 className="text-xl md:text-3xl my-3 font-bold ">
-              How many days of adventure?
-            </h2>
-            <Input
-              className=" text-lg md:text-lg pl-4  bg-[#c1e2ff] shadow-inner  shadow-[#1e3a8a7a] rounded-2xl py-9 text-gray-80 placeholder:text-base md:placeholder:text-lg placeholder-gray-500 transition-all duration-300"
-              placeholder="📅 Type a number and let the countdown begin!"
-              onChange={(e) => handleInputChange("noOfDays", e.target.value)}
-            />
+    <Page title="Create a trip · Pathfinder">
+      <main id="main" tabIndex={-1} className="grid min-h-svh min-[1000px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="relative h-[44svh] overflow-hidden bg-s1 min-[1000px]:sticky min-[1000px]:top-0 min-[1000px]:h-svh" aria-hidden="true">
+          <WorldMap focus={pos} zoom={2.6} pins={pos ? [] : POPULAR} />
+          <div className="absolute inset-x-0 bottom-0 grid gap-1 bg-linear-to-t from-bg to-transparent p-6 pt-24 md:p-10">
+            <AnimatePresence mode="wait">
+              <motion.div key={name || "none"} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.5, ease: EASE }}>
+                <p className={t.h3}>{name || "Anywhere"}</p>
+                <p className={cx(t.cap2, t.muted)}>{name ? [rest, pos && fmt(pos)].filter(Boolean).join(" · ") : "Start typing a city or country"}</p>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
 
-        <div className="fade-in px-4 md:px-10 lg:px-36 z-0">
-          <h2 className="text-xl md:text-3xl my-3 font-bold">
-            What’s your budget vibe?
-          </h2>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-10 mt-5">
-            {BudgetOptions.map((item, idx) => (
-              <div
-                key={idx}
-                onClick={() => handleInputChange("budget", item.title)}
-                className={`p-3 md:p-6 shadow-md rounded-2xl hover:shadow-xl hover:scale-105 cursor-pointer transition-all duration-300 ${
-                  formData.budget === item.title
-                    ? "bg-purple-950 text-white"
-                    : "bg-[#cdcafb] text-purple-950"
-                } flex flex-col md:gap-1`}
-              >
-                <h2 className="text-4xl md:text-6xl ">{item.icon}</h2>
-                <h2 className="font-bold text-lg md:text-2xl">{item.title}</h2>
-                <h2
-                  className={`text-sm md:text-base opacity-80 ${
-                    formData.budget === item.title && "  text-gray-300"
-                  } `}
-                >
-                  {item.desc}
-                </h2>
-              </div>
-            ))}
-          </div>
-        </div>
+        <form className="grid content-start gap-8 px-[max(16px,env(safe-area-inset-left))] pt-12 pb-24 min-[1000px]:px-14 min-[1000px]:pt-32" onSubmit={(e) => { e.preventDefault(); generate(); }} noValidate>
+          <h1 className={t.h3}>Tell us your travel preferences</h1>
+          <p className={cx(t.body, t.muted)}>Just provide some basic information, and our trip planner will generate a customized itinerary based on your preferences.</p>
 
-        <div className="relative">
-          <div className="fade-in px-4 md:px-10 lg:px-36 relative z-10">
-            <h2 className="text-xl md:text-3xl my-3 font-bold">
-              Who’s joining you on this adventure?
-            </h2>
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-10 mt-5">
-              {NoOfTravellers.map((item, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => handleInputChange("noOfPeople", item.people)}
-                  className={`p-3 md:p-6 shadow-md rounded-2xl hover:shadow-xl hover:scale-105 cursor-pointer transition-all duration-300 ${
-                    formData.noOfPeople === item.people
-                      ? "bg-pink-900 text-white"
-                      : "bg-[#cdcafb] text-purple-950"
-                  } flex flex-col md:gap-1`}
-                >
-                  <h2 className="text-4xl md:text-6xl">{item.icon}</h2>
-                  <h2 className="font-bold text-lg md:text-2xl">
-                    {item.title}
-                  </h2>
-                  <h2 className="text-xs ">({item.people})</h2>
-                  <h2
-                    className={`text-sm md:text-base opacity-80  ${
-                      formData.noOfPeople === item.people && "  text-gray-300"
-                    } `}
-                  >
-                    {item.desc}
-                  </h2>
-                </div>
+          <section>
+            <h2 className={lbl}>What is destination of choice?</h2>
+            <PlacePicker boxed value={form.location} onChange={(v) => set("location", v)} />
+          </section>
+
+          <section>
+            <h2 className={lbl}>How many days are you planning your trip?</h2>
+            <Stepper label="Days" value={Number(form.noOfDays) || 1} max={MAX_DAYS} onChange={(n) => set("noOfDays", String(n))} unit={(n) => (n === 1 ? "day" : "days")} />
+          </section>
+
+          <fieldset>
+            <legend className={lbl}>Who do you plan on traveling with on your next adventure?</legend>
+            <div className="grid grid-cols-2 gap-3" role="radiogroup">
+              {NoOfTravellers.map((g) => (
+                <label key={g.id} className={opt(form.noOfPeople === g.people)}>
+                  <input className="sr-only" type="radio" name="people" value={g.people} checked={form.noOfPeople === g.people} onChange={() => set("noOfPeople", g.people)} />
+                  <span className={optIco}><OptionIcon name={g.icon} /></span>
+                  <b className={t.title2}>{g.title}</b>
+                  <span className={cx(t.cap3, t.muted)}>{g.people}</span>
+                  <span className={cx(t.cap2, t.muted)}>{g.desc}</span>
+                </label>
               ))}
             </div>
-          </div>
+          </fieldset>
 
-          <GenerateTrip formData={formData} />
-          <div className="ct-img2 img-anim mt-4 lg:-mt-28 z-0">
-            <img src="/buildings.webp" alt="" />
-          </div>
-        </div>
-      </div>
-    </div>
+          <fieldset>
+            <legend className={lbl}>What is Your Budget?</legend>
+            <div className="grid gap-3 sm:grid-cols-3" role="radiogroup">
+              {BudgetOptions.map((b) => (
+                <label key={b.id} className={opt(form.budget === b.title)}>
+                  <input className="sr-only" type="radio" name="budget" value={b.title} checked={form.budget === b.title} onChange={() => set("budget", b.title)} />
+                  <span className={optIco}><OptionIcon name={b.icon} /></span>
+                  <b className={t.title2}>{b.title}</b>
+                  <span className={cx(t.cap2, t.muted)}>{b.desc}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <button type="submit" className={btn("lg", "primary", "justify-self-start")} disabled={loading}>
+            Generate Trip <ArrowRight size={20} weight="bold" aria-hidden="true" />
+          </button>
+        </form>
+      </main>
+
+      <AnimatePresence>{loading && <Loading text={`Planning ${form.noOfDays} ${Number(form.noOfDays) === 1 ? "day" : "days"} in ${name}`} />}</AnimatePresence>
+      <SignInDialog open={openDialog} onOpenChange={setOpenDialog} onSuccess={(u) => generate(u)} />
+    </Page>
   );
 }
-
-export default CreateTrip;

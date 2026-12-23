@@ -1,28 +1,42 @@
-import Destinations from "@/pages/home/Destinations";
-import Hero from "@/pages/home/Hero";
-import HomeCard from "@/pages/home/HomeCard";
-import TravelNews from "@/pages/home/TravelNews";
-import React from "react";
-import homeCardsData from "../../constants/homeCardsData";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import Page from "@/components/custom/Page";
+import Words from "@/components/custom/Words";
+import Hero from "./Hero";
+import Destinations from "./Destinations";
 import HowItWorks from "./HowItWorks";
-import Footer from "./Footer";
+import Sample from "./Sample";
+import TravelNews from "./TravelNews";
+import Closing from "./Closing";
+import { cx, t, wrap } from "@/lib/ui";
+import { scrollToId } from "@/lib/smooth";
 
-const HomePage = () => {
+export default function HomePage() {
+  const { state } = useLocation();
+  useEffect(() => {
+    if (state && state.scroll) {
+      const t = setTimeout(() => scrollToId(state.scroll), 250);
+      return () => clearTimeout(t);
+    }
+  }, [state]);
   return (
-    <div className="home-page-cont  ">
-      <Hero />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 xs:gap-4 sm:gap-14 mx-3 lg:mx-20 my-6 sm:my-20">
-        {homeCardsData.map(({ id, image, title, desc }) => (
-          <HomeCard key={id} image={image} title={title} desc={desc} />
-        ))}
-      </div>
-      <Destinations />
-
-      <HowItWorks />
-      <TravelNews />
-      <Footer />
-    </div>
+    <Page title="Pathfinder — day by day trip plans">
+      <main id="main" tabIndex={-1}>
+        <Hero />
+        <Destinations />
+        <section className="pt-24 pb-32" aria-label="Tagline">
+          <div className={wrap}>
+            <Words
+              className={cx(t.h2, "max-w-[880px]")}
+              text="Skip the forty open tabs. Pick a place, say how long you have, and get a plan you can walk, one morning at a time."
+            />
+          </div>
+        </section>
+        <HowItWorks />
+        <Sample />
+        <TravelNews />
+        <Closing />
+      </main>
+    </Page>
   );
-};
-
-export default HomePage;
+}

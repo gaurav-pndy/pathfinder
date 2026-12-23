@@ -1,25 +1,21 @@
-import React from "react";
-
+import { cx, t, wrapWide } from "@/lib/ui";
 import HotelCard from "./HotelCard";
 
-const Hotels = ({ trip }) => {
-  if (!trip || !trip.userSelection) {
-    return <div></div>;
-  }
-
+export default function Hotels({ trip }) {
+  const hotels = trip.tripData?.hotels || [];
+  if (!hotels.length) return null;
+  const place = trip.userSelection?.location?.label;
   return (
-    <div className="px-2 md:px-10 lg:px-28 mt-8 md:mt-10">
-      <h2 className="font-bold text-2xl md:text-4xl  text-blue-950">
-        Recommended Hotels:
-      </h2>
-
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 md:gap-10 mt-3 md:mt-8">
-        {trip?.tripData?.hotels.map((hotel, idx) => (
-          <HotelCard key={idx} hotel={hotel} />
+    <section
+      className={cx(wrapWide, "py-20")}
+      aria-label="Hotel recommendations"
+    >
+      <h2 className={cx(t.h2, "mb-10")}>Where to stay</h2>
+      <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+        {hotels.map((h, i) => (
+          <HotelCard key={i} hotel={h} place={place} index={i} />
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
-};
-
-export default Hotels;
+}
