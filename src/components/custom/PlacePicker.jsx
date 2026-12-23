@@ -10,14 +10,25 @@ const styles = (up, boxed) => ({
   control: (b, st) => ({
     ...b,
     cursor: "text",
-    minHeight: boxed ? 48 : 40,
+    minHeight: boxed ? 48 : 32,
+    height: boxed ? undefined : 32,
     border: 0,
     borderRadius: 12,
     background: boxed ? "var(--color-s1)" : "transparent",
-    boxShadow: boxed ? (st.isFocused ? "inset 0 0 0 2px var(--color-sun)" : "inset 0 0 0 1px var(--color-line)") : "none",
+    boxShadow: boxed
+      ? st.isFocused
+        ? "inset 0 0 0 2px var(--color-sun)"
+        : "inset 0 0 0 1px var(--color-line)"
+      : "none",
     paddingLeft: boxed ? 12 : 0,
   }),
-  valueContainer: (b) => ({ ...b, padding: boxed ? "0 2px 0 28px" : "0 2px 0 26px" }),
+  valueContainer: (b) => ({
+    ...b,
+    padding: boxed ? "0 2px 0 28px" : "0 2px 0 26px",
+    height: boxed ? undefined : 32,
+    flexWrap: "nowrap",
+    overflow: "hidden",
+  }),
   input: (b) => ({ ...b, color: "var(--color-text)", margin: 0, padding: 0 }),
   singleValue: (b) => ({ ...b, color: "var(--color-text)" }),
   placeholder: (b) => ({ ...b, color: "var(--color-muted)" }),
@@ -33,7 +44,14 @@ const styles = (up, boxed) => ({
     ...(up ? { bottom: "calc(100% + 10px)", top: "auto" } : { marginTop: 10 }),
   }),
   menuList: (b) => ({ ...b, padding: 6 }),
-  option: (b, s) => ({ ...b, borderRadius: 10, cursor: "pointer", color: "var(--color-text)", background: s.isFocused ? "var(--color-s2)" : "transparent", fontSize: 15 }),
+  option: (b, s) => ({
+    ...b,
+    borderRadius: 10,
+    cursor: "pointer",
+    color: "var(--color-text)",
+    background: s.isFocused ? "var(--color-s2)" : "transparent",
+    fontSize: 15,
+  }),
   noOptionsMessage: (b) => ({ ...b, color: "var(--color-muted)" }),
   loadingMessage: (b) => ({ ...b, color: "var(--color-muted)" }),
 });
@@ -51,7 +69,11 @@ class Guard extends Component {
   }
 }
 
-const icon = (boxed) => cx("pointer-events-none absolute top-1/2 z-[1] -translate-y-1/2 text-muted", boxed ? "left-4" : "left-0");
+const icon = (boxed) =>
+  cx(
+    "pointer-events-none absolute top-1/2 z-[1] -translate-y-1/2 text-muted",
+    boxed ? "left-4" : "left-0",
+  );
 
 const Missing = ({ boxed }) => (
   <div className="relative">
@@ -60,12 +82,22 @@ const Missing = ({ boxed }) => (
       disabled
       placeholder="Place search needs a Places API key"
       aria-label="Destination"
-      className={cx("w-full text-sm text-muted placeholder:text-muted", boxed ? "min-h-12 rounded-xl bg-s1 pl-11 shadow-[inset_0_0_0_1px_var(--color-line)]" : "min-h-10 pl-[26px]")}
+      className={cx(
+        "w-full text-sm text-muted placeholder:text-muted",
+        boxed
+          ? "min-h-12 rounded-xl bg-s1 pl-11 shadow-[inset_0_0_0_1px_var(--color-line)]"
+          : "min-h-8 pl-[26px]",
+      )}
     />
   </div>
 );
 
-export default function PlacePicker({ value, onChange, up = false, boxed = false }) {
+export default function PlacePicker({
+  value,
+  onChange,
+  up = false,
+  boxed = false,
+}) {
   const apiKey = import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
   if (!apiKey) return <Missing boxed={boxed} />;
   return (
@@ -81,7 +113,8 @@ export default function PlacePicker({ value, onChange, up = false, boxed = false
             "aria-label": "Destination",
             styles: styles(up, boxed),
             components: { DropdownIndicator: null, IndicatorSeparator: null },
-            noOptionsMessage: ({ inputValue }) => (inputValue ? "No places found" : "Start typing a place"),
+            noOptionsMessage: ({ inputValue }) =>
+              inputValue ? "No places found" : "Start typing a place",
           }}
         />
       </div>
