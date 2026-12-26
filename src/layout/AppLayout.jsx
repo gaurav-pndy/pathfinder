@@ -12,7 +12,7 @@ export default function AppLayout({ children }) {
         Skip to content
       </a>
       <Header />
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait">
         {children({ location, key: location.pathname })}
       </AnimatePresence>
       <Footer />

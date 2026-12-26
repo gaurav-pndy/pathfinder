@@ -36,61 +36,6 @@ function Layer({ src, depth, scrollY, px, py, i, calm }) {
   );
 }
 
-const STOPS = [
-  { x: 0, y: 220, label: "Day 1" },
-  { x: 195, y: 151, label: "Day 2" },
-  { x: 420, y: 90, label: "Day 3" },
-];
-
-/* A route that draws itself across the sky, one stop per day. Decorative, desktop only. */
-function Route({ fade }) {
-  return (
-    <motion.div
-      className="pointer-events-none absolute top-[17%] right-[7%] z-[1] hidden w-[34%] max-w-[500px] min-[1000px]:block"
-      style={{ opacity: fade }}
-      aria-hidden="true"
-    >
-      <svg viewBox="-20 0 480 260" className="w-full overflow-visible">
-        <motion.path
-          d="M0 220 C 120 40, 260 260, 420 90"
-          fill="none"
-          className="stroke-sun"
-          strokeWidth="2"
-          strokeLinecap="round"
-          initial={{ pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: 1, opacity: 0.85 }}
-          transition={{ duration: 2.6, delay: 1.5, ease: EASE }}
-        />
-        {STOPS.map((s, i) => (
-          <motion.g
-            key={s.label}
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, delay: 1.5 + i * 1.2, ease: EASE }}
-            style={{ transformOrigin: `${s.x}px ${s.y}px` }}
-          >
-            <circle
-              cx={s.x}
-              cy={s.y}
-              r="14"
-              className="animate-pulse-soft fill-sun/25"
-            />
-            <circle cx={s.x} cy={s.y} r="6" className="fill-sun" />
-            <text
-              x={s.x}
-              y={s.y + 34}
-              textAnchor="middle"
-              className="fill-white text-[15px] font-medium [text-shadow:0_1px_12px_rgb(8_10_24/0.8)]"
-            >
-              {s.label}
-            </text>
-          </motion.g>
-        ))}
-      </svg>
-    </motion.div>
-  );
-}
-
 const LINES = ["Pick a place.", "We’ll plan the days."];
 
 export default function Hero() {
